@@ -37,7 +37,11 @@
 - **開発・各 Issue の動作確認時**:
   - ビルド時間の短縮のため、**Debug ビルド（`cargo build --manifest-path src-tauri/Cargo.toml`）** または `npm run dev` で実施して動作確認を行うこと（配布用 ZIP やインストーラの作成は通常不要）。
 - **Release 時（インストーラ・配布パッケージ作成時）**:
-  - **Release ビルドおよびインストーラ作成（`npm run build:installer` / `npx tauri build`）** を行い、最適化された `.exe` および `samples/` 等を `dist/` へ上書き配置し、配布用 ZIP アーカイブおよび NSIS セットアップインストーラを作成・Release へ添付すること。
+  - **GitHub Actions 自動ビルド（`.github/workflows/release.yml`）**:
+    - GitHub 配布用（NSIS インストーラ + ポータブル ZIP）のビルド・スモークテスト・Draft Release 作成は GitHub Actions で自動化する（Microsoft Store 向けパッケージは Partner Center 経由の別フローを維持）。
+    - 手順：`dev/vX.Y.Z` で実装・`workflow_dispatch` 検証 → `main` へマージ → `vX.Y.Z` タグを push → 生成された Draft Release のアセットを**一般ユーザー権限の実機**で動作確認してから公開する。
+  - **ローカル Release ビルド時（必要に応じて）**:
+    - **Release ビルドおよびインストーラ作成（`npm run build:installer` / `npx tauri build`）** を行い、最適化された `.exe` および `samples/` 等を `dist/` へ上書き配置する。
   - **Release 添付アセットの固定名統一ルール**:
     - 固定ダウンロードリンク（`releases/latest/download/...`）運用のため、GitHub Release へ添付するアセットは**バージョン番号を含まない固定名（無印）のみ**とし、版付きアセットは添付しないこと。
       - インストーラ：`DesktopDashboards_x64-setup.exe`（ビルド生成物 `src-tauri/target/release/bundle/nsis/DesktopDashboards_<version>_x64-setup.exe` を当該固定名でアップロード）
