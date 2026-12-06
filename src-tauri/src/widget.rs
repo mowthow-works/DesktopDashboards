@@ -792,6 +792,19 @@ pub fn decide_new_window_action(target_url: &url::Url, locked: bool) -> NewWindo
 
 static POPUP_WINDOW_COUNTER: AtomicU64 = AtomicU64::new(1);
 
+/// WebView2 へ渡す追加起動引数。
+/// `wry` の `additional_browser_args` は既定の `--disable-features=...` を上書きするため、
+/// 既定フラグを維持しつつ、背面ウィンドウ・遮蔽ウィンドウでのタイマー／レンダラースロットリングを抑止する。
+const WIDGET_WEBVIEW_ADDITIONAL_BROWSER_ARGS: &str =
+    "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection \
+     --disable-backgrounding-occluded-windows \
+     --disable-renderer-backgrounding \
+     --disable-background-timer-throttling";
+
+fn widget_webview_additional_browser_args() -> &'static str {
+    WIDGET_WEBVIEW_ADDITIONAL_BROWSER_ARGS
+}
+
 fn is_popup_navigation_allowed(target_url: &url::Url) -> bool {
     matches!(
         target_url.scheme(),
@@ -811,8 +824,11 @@ fn create_in_app_popup_window(
     let blank_url: url::Url = "about:blank"
         .parse()
         .map_err(|e| format!("invalid about:blank url: {e}"))?;
+    let data_dir = resolve_webview_data_dir(app)?;
 
     WebviewWindowBuilder::new(app, &label, WebviewUrl::External(blank_url))
+        .data_directory(data_dir)
+        .additional_browser_args(widget_webview_additional_browser_args())
         .inner_size(900.0, 720.0)
         .window_features(features)
         .title(url.as_str())
@@ -980,6 +996,7 @@ pub async fn create_widget_window(app: AppHandle, widget: WidgetConfig) -> Resul
     let mut builder = WebviewWindowBuilder::new(&app, &label, webview_url)
         .title(&widget.title)
         .data_directory(data_dir)
+        .additional_browser_args(widget_webview_additional_browser_args())
         .position(widget.x as f64 / scale, widget.y as f64 / scale)
         .inner_size(target_w as f64 / scale, target_h as f64 / scale)
         .decorations(false)
@@ -1604,5 +1621,32 @@ mod tests {
         assert!(validate_external_click_url("file:///C:/Windows/win.ini").is_err());
         assert!(validate_external_click_url("mailto:user@example.com").is_err());
         assert!(validate_external_click_url("not a url").is_err());
+    }
+
+    #[test]
+    fn widget_webview_additional_browser_args_contains_required_flags_without_duplicates() {
+        let args = widget_webview_additional_browser_args();
+        let tokens: Vec<&str> = args.split_whitespace().collect();
+        let expected = [
+            "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection",
+            "--disable-backgrounding-occluded-windows",
+            "--disable-renderer-backgrounding",
+            "--disable-background-timer-throttling",
+        ];
+
+        assert_eq!(tokens.len(), expected.len());
+        for flag in expected {
+            assert!(
+                tokens.contains(&flag),
+                "missing expected WebView2 browser arg: {flag}"
+            );
+        }
+
+        let unique: std::collections::HashSet<&str> = tokens.iter().copied().collect();
+        assert_eq!(
+            unique.len(),
+            tokens.len(),
+            "duplicate WebView2 browser args detected: {args}"
+        );
     }
 }
