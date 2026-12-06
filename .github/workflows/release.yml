@@ -110,7 +110,7 @@ jobs:
           Copy-Item -Path $nsisSrc -Destination $nsisDst -Force
 
           # 2. Fixed-name portable ZIP (matching dist/ release layout)
-          $exeSrc = 'src-tauri/target/release/DesktopDashboards.exe'
+          $exeSrc = 'src-tauri/target/release/desktop-dashboards.exe'
           if (-not (Test-Path $exeSrc)) {
             throw "Release binary not found: $exeSrc"
           }
@@ -152,7 +152,7 @@ jobs:
           }
 
           $installDir = Join-Path $env:LOCALAPPDATA 'DesktopDashboards'
-          $installedExe = Join-Path $installDir 'DesktopDashboards.exe'
+          $installedExe = Join-Path $installDir 'desktop-dashboards.exe'
           $uninstaller = Join-Path $installDir 'uninstall.exe'
 
           if (-not (Test-Path $installedExe)) {
