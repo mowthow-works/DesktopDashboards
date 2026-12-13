@@ -794,9 +794,10 @@ static POPUP_WINDOW_COUNTER: AtomicU64 = AtomicU64::new(1);
 
 /// WebView2 へ渡す追加起動引数。
 /// `wry` の `additional_browser_args` は既定の `--disable-features=...` を上書きするため、
-/// 既定フラグを維持しつつ、背面ウィンドウ・遮蔽ウィンドウでのタイマー／レンダラースロットリングを抑止する。
+/// 既定フラグを維持しつつ、Windows ネイティブのオクルージョン計算および
+/// 背面ウィンドウ・遮蔽ウィンドウでのタイマー／レンダラースロットリングを抑止する。
 const WIDGET_WEBVIEW_ADDITIONAL_BROWSER_ARGS: &str =
-    "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection \
+    "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection,CalculateNativeWinOcclusion \
      --disable-backgrounding-occluded-windows \
      --disable-renderer-backgrounding \
      --disable-background-timer-throttling";
@@ -1627,13 +1628,48 @@ mod tests {
     fn widget_webview_additional_browser_args_contains_required_flags_without_duplicates() {
         let args = widget_webview_additional_browser_args();
         let tokens: Vec<&str> = args.split_whitespace().collect();
+
+        // `--disable-features=` スイッチはちょうど 1 個のみ（重複すると後勝ちで既定分が消えるため）
+        let disable_feature_switches: Vec<&&str> = tokens
+            .iter()
+            .filter(|t| t.starts_with("--disable-features="))
+            .collect();
+        assert_eq!(
+            disable_feature_switches.len(),
+            1,
+            "expected exactly one --disable-features= switch: {args}"
+        );
+
+        let features: Vec<&str> = disable_feature_switches[0]
+            .trim_start_matches("--disable-features=")
+            .split(',')
+            .collect();
+        let expected_features = [
+            "msWebOOUI",
+            "msPdfOOUI",
+            "msSmartScreenProtection",
+            "CalculateNativeWinOcclusion",
+        ];
+        assert_eq!(features.len(), expected_features.len());
+        for feature in expected_features {
+            assert!(
+                features.contains(&feature),
+                "missing expected feature in --disable-features=: {feature}"
+            );
+        }
+        let unique_features: std::collections::HashSet<&str> = features.iter().copied().collect();
+        assert_eq!(
+            unique_features.len(),
+            features.len(),
+            "duplicate features in --disable-features=: {args}"
+        );
+
         let expected = [
-            "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection",
+            "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection,CalculateNativeWinOcclusion",
             "--disable-backgrounding-occluded-windows",
             "--disable-renderer-backgrounding",
             "--disable-background-timer-throttling",
         ];
-
         assert_eq!(tokens.len(), expected.len());
         for flag in expected {
             assert!(
