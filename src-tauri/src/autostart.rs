@@ -54,6 +54,40 @@ pub fn is_packaged_app() -> bool {
     false
 }
 
+/// WinRT の `ActivationKind` からサイレント起動すべきかを判定する純粋関数。
+/// `StartupTask`（OS 自動起動）のみ `true` を返し、それ以外および取得失敗 (`None`) は安全側 (`false`) とする。
+#[cfg(windows)]
+fn should_launch_silent_for_activation_kind(
+    kind: Option<windows::ApplicationModel::Activation::ActivationKind>,
+) -> bool {
+    matches!(
+        kind,
+        Some(windows::ApplicationModel::Activation::ActivationKind::StartupTask)
+    )
+}
+
+/// MSIX パッケージ環境で OS の `StartupTask` 経由で自動起動されたかを判定する。
+/// 非パッケージ環境や WinRT 取得失敗時は安全側（`false`：通常起動扱い）へフォールバックする。
+#[cfg(windows)]
+pub fn is_startup_task_activation() -> bool {
+    if !is_packaged_app() {
+        return false;
+    }
+
+    use windows::ApplicationModel::AppInstance;
+
+    let _com = ComGuard::init_mta();
+    let kind = AppInstance::GetActivatedEventArgs()
+        .ok()
+        .and_then(|args| args.Kind().ok());
+    should_launch_silent_for_activation_kind(kind)
+}
+
+#[cfg(not(windows))]
+pub fn is_startup_task_activation() -> bool {
+    false
+}
+
 #[cfg(windows)]
 struct ComGuard(bool);
 
@@ -329,5 +363,20 @@ mod tests {
     #[test]
     fn test_is_packaged_app_false_in_test_runner() {
         assert!(!is_packaged_app());
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn test_should_launch_silent_for_activation_kind() {
+        use windows::ApplicationModel::Activation::ActivationKind;
+
+        assert!(should_launch_silent_for_activation_kind(Some(
+            ActivationKind::StartupTask
+        )));
+        assert!(!should_launch_silent_for_activation_kind(Some(
+            ActivationKind::Launch
+        )));
+        assert!(!should_launch_silent_for_activation_kind(None));
+        assert!(!is_startup_task_activation());
     }
 }

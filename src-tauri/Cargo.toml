@@ -1,6 +1,6 @@
 [package]
 name = "desktop-dashboards"
-version = "0.4.2"
+version = "0.4.3"
 description = "Lightweight Windows desktop web gadget app"
 license = "MIT"
 edition = "2021"
@@ -27,6 +27,7 @@ uuid = { version = "1", features = ["v4"] }
 [target.'cfg(windows)'.dependencies]
 windows = { version = "0.62", features = [
   "ApplicationModel",
+  "ApplicationModel_Activation",
   "Foundation",
   "Win32_Foundation",
   "Win32_Globalization",

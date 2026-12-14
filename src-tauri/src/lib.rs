@@ -1003,7 +1003,10 @@ pub fn run() {
             widget::start_workerw_watcher(app.handle().clone());
 
             let args: Vec<String> = std::env::args().skip(1).collect();
-            let opts = cli::parse_args(&args);
+            let mut opts = cli::parse_args(&args);
+            if autostart::is_startup_task_activation() {
+                opts.silent = true;
+            }
             let app_handle = app.handle().clone();
 
             tauri::async_runtime::spawn(async move {
